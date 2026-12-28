@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f7f2">
+<meta name="description" content="麻將財務委員會 — 每場結算一次，輕鬆管理牌桌收支與戰績。">
+<title>麻將財務委員會</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <a href="#home" class="brand" aria-label="麻將財務委員會首頁"><div class="brand-tile"><span>發</span><i></i></div><div><strong>麻將財務委員會</strong><small>MAHJONG FINANCE</small></div></a>
+    <div class="nav-label">我的牌桌帳本</div>
+    <nav id="side-nav" class="side-nav"></nav>
+    <div class="sidebar-bottom"><div class="sync-mini"><span class="sync-dot"></span><div><strong id="side-status">本機儲存</strong><small id="side-substatus">資料儲存在此裝置</small></div></div><p>牌桌有風險，記帳不馬虎。</p></div>
+  </aside>
+  <main class="main">
+    <header class="topbar"><div class="mobile-brand"><div class="brand-tile"><span>發</span><i></i></div><div><strong>麻將財務委員會</strong><small>MAHJONG FINANCE</small></div></div><div class="desktop-context" id="breadcrumb"></div><button class="icon-btn" id="settings-btn" aria-label="設定"><span data-icon="settings"></span></button></header>
+    <div id="content" class="content" aria-live="polite"></div>
+    <footer class="footer">MAHJONG FINANCE COMMITTEE <span>·</span> 僅供個人收支管理</footer>
+  </main>
+  <nav class="mobile-nav" id="mobile-nav"></nav>
+  <button class="floating-add" id="floating-add" aria-label="新增牌局"><span data-icon="plus"></span></button>
+</div>
+<dialog id="record-dialog" class="dialog"><form id="record-form"><div class="dialog-header"><div><span class="eyebrow">牌桌日誌</span><h2 id="record-title">新增牌局</h2></div><button class="icon-btn" type="button" data-close="record-dialog" aria-label="關閉"><span data-icon="x"></span></button></div>
+<div class="dialog-body">
+  <label>打牌日期 <span class="required">*</span><input type="date" name="date" required></label>
+  <label>本場結算結果 <span class="required">*</span></label>
+  <div class="segmented result-segments" id="result-buttons"><button type="button" data-result="win">贏錢</button><button type="button" data-result="lose">輸錢</button><button type="button" data-result="even">打平</button></div>
+  <label>結算金額（NT$） <span class="required">*</span><div class="money-input"><span id="amount-prefix">＋</span><input type="number" name="amount" min="0" max="999999999" step="1" inputmode="numeric" required placeholder="0"></div></label>
+  <div id="record-preview" class="record-preview">本場損益 <strong>+ NT$ 0</strong></div>
+  <div class="form-row"><label>底（元）<input type="number" name="base" min="0" max="999999" step="1" placeholder="選填" list="base-list"></label><label>台（元）<input type="number" name="tai" min="0" max="999999" step="1" placeholder="選填" list="tai-list"></label><label>將數<input type="number" name="rounds" min="0.25" max="999" step="0.25" placeholder="選填"></label></div>
+  <datalist id="base-list"></datalist><datalist id="tai-list"></datalist>
+  <label>牌局名稱／地點<input type="text" name="place" maxlength="100" placeholder="例如：朋友家、週末麻將局" list="places-list"></label>
+  <datalist id="places-list"></datalist>
+  <label>同桌牌友<input type="text" name="friends" maxlength="240" placeholder="以逗號分隔，例如：小美、阿明" list="friends-list"><small>可輸入多位，將分別計入牌友分析。</small></label>
+  <datalist id="friends-list"></datalist>
+  <label>備註<textarea name="note" rows="3" maxlength="500" placeholder="今日牌桌心得（選填）"></textarea></label>
+  <p class="form-error" id="form-error" role="alert"></p>
+</div><div class="dialog-footer"><button type="button" id="delete-record" class="text-danger hidden">刪除</button><button type="button" class="btn secondary" data-close="record-dialog">取消</button><button type="submit" class="btn primary" id="save-record">儲存戰績</button></div></form></dialog>
+<div id="toast" role="status" class="toast"></div>
+<input id="import-file" type="file" accept=".json,application/json" hidden />
+<script src="./firebase-config.js"></script>
+<script src="./firebase.js"></script>
+<script src="./app.js"></script>
+</body></html>
