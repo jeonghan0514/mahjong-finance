@@ -9,7 +9,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-192.png">
-<link rel="stylesheet" href="./styles.css?v=2">
+<link rel="stylesheet" href="./styles.css?v=4">
 </head>
 <body>
 <section class="auth-screen" id="auth-screen" aria-label="登入麻將財務委員會">
@@ -29,11 +29,19 @@
         <p id="auth-description">登入你的個人牌桌帳本。</p>
       </div>
       <form id="auth-form">
-        <label>電子郵件<input name="email" type="email" placeholder="your@email.com" autocomplete="email" required></label>
+        <label id="auth-method-label" class="hidden">註冊方式<select name="registerMethod" id="auth-register-method" aria-label="註冊方式"><option value="email">電子郵件（可找回密碼）</option><option value="username">自訂帳號（不使用信箱）</option></select></label>
+        <label><span id="auth-identifier-label">帳號／電子郵件</span><input name="username" type="text" placeholder="輸入帳號或電子郵件" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" required><small id="auth-username-hint">兩種註冊方式均可登入。</small></label>
         <label>密碼<input name="password" type="password" placeholder="輸入密碼" autocomplete="current-password" required minlength="6"></label>
         <label id="auth-confirm-label" class="hidden">確認密碼<input name="confirmation" type="password" placeholder="再次輸入密碼" autocomplete="new-password" minlength="6" disabled></label>
+        <div class="auth-forgot" id="auth-forgot"><button type="button" id="auth-forgot-button">忘記密碼？</button></div>
         <p id="auth-error" class="auth-error" aria-live="polite"></p>
         <button class="btn primary auth-submit" id="auth-submit" type="submit">登入帳本</button>
+      </form>
+      <form id="reset-form" class="hidden">
+        <label>註冊時的電子郵件<input name="email" type="email" autocomplete="email" required placeholder="your@email.com"></label>
+        <p class="auth-reset-note">僅適用於使用真實信箱註冊的帳號。</p>
+        <p id="reset-message" class="auth-error" aria-live="polite"></p>
+        <button type="submit" class="btn primary auth-submit" id="reset-submit">寄送密碼重設郵件</button>
       </form>
       <p class="auth-switch" id="auth-switch">還沒有帳號？ <button type="button" id="auth-switch-button">立即註冊</button></p>
     </div>
@@ -74,6 +82,6 @@
 <div id="toast" role="status" class="toast"></div>
 <input id="import-file" type="file" accept=".json,application/json" hidden />
 <script src="./firebase-config.js?v=2"></script>
-<script src="./firebase.js?v=2"></script>
-<script src="./app.js?v=2"></script>
+<script src="./firebase.js?v=4"></script>
+<script src="./app.js?v=4"></script>
 </body></html>

@@ -28,7 +28,7 @@ const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.ra
 const parsePeople=v=>[...new Set(String(v||'').split(/[,，、;；\n]+/).map(s=>s.trim()).filter(Boolean))];
 function normalize(r){if(!r||typeof r!=='object'||!/^\d{4}-\d{2}-\d{2}$/.test(r.date)||isNaN(Date.parse(r.date))||!Number.isSafeInteger(Number(r.amount))||Math.abs(Number(r.amount))>999999999)return null;const opt=(v)=>v!==null&&v!==''&&v!==undefined&&Number.isFinite(+v)&&+v>=0?+v:null;return {id:typeof r.id==='string'&&/^[\w-]{1,100}$/.test(r.id)?r.id:uid(),date:r.date,amount:Number(r.amount),base:opt(r.base),tai:opt(r.tai),rounds:opt(r.rounds),place:String(r.place||'').slice(0,100),friends:parsePeople(Array.isArray(r.friends)?r.friends.join(','):r.friends).map(x=>x.slice(0,70)),note:String(r.note||'').slice(0,500),createdAt:Number(r.createdAt)||Date.now(),updatedAt:Number(r.updatedAt)||Date.now()}}
 let records=[], prefs=readLocal('mjfc-prefs',{base:'',tai:'',friends:'',place:''});
-let authReady=false,authBusy=false,authMode='login';
+let authReady=false,authBusy=false,authMode='login',registerMethod='email';
 let route='home', month=toMonth(new Date()), reportPeriod='month', reportYear=new Date().getFullYear(), friendPeriod='all', friendType='people', careerYear=new Date().getFullYear(), reportSearch='', reportResult='all', editingId=null, result='win', cloudReady=false, syncing=false, toastTimer, recordBusy=false, annualVisible=false, cloudError='';
 function store(){localStorage.setItem(Cloud.key(),JSON.stringify(records))}
 function sorted(a){return [...a].sort((x,y)=>y.date.localeCompare(x.date)||y.createdAt-x.createdAt)}
@@ -56,7 +56,7 @@ function assessment(s){return s.sum>0?['牌桌小康戶','本年度牌桌收支�
 function annual(s,y){const [title,desc]=assessment(s);return '<div class="annual-paper" id="annual-paper"><div class="eyebrow">麻將財務委員會</div><h2>'+y+' 年度財務報告</h2><small>MAHJONG ANNUAL REPORT</small><hr><div class="small">年度累計損益</div><div class="annual-total '+cls(s.sum)+'">'+money(s.sum,'NT$ ')+'</div><div class="annual-grid">'+[['年度出戰',s.count+' 場'],['累計將數',s.known?num(s.rounds)+' 將':'—'],['年度勝率',s.count?s.rate.toFixed(1)+'%':'—'],['單場平均損益',s.count?money(Math.round(s.avg)):'—'],['單場最高獲利',s.best===null?'—':money(s.best)],['單場最大虧損',s.worst===null?'—':money(s.worst)]].map(([l,v])=>'<div><small>'+l+'</small><b>'+v+'</b></div>').join('')+'</div><hr><small>年度財務評鑑</small><div class="assessment">'+title+'</div><p class="small">'+desc+'</p><hr><small>麻將財務委員會 · 年度結算報告</small></div>'}
 function career(){const s=stats(records),a=yearRecords(careerYear),ys=stats(a),years=[...new Set(records.map(r=>r.date.slice(0,4)))].sort((a,b)=>b-a);return pageHead('生涯戰績','每一場結算，都是你牌桌生涯的一部分。',false)+'<div class="lifetime-banner"><div><h2>生涯累計損益</h2><div class="total">'+money(s.sum,'NT$ ')+'</div><p>'+s.count+' 場牌局・'+s.win+' 勝 '+s.lose+' 負 '+s.even+' 平</p></div>'+icon('trophy')+'</div><div class="report-stats">'+detail('生涯勝率',s.count?s.rate.toFixed(1)+'%':'—')+detail('最高獲利',s.best===null?'—':money(s.best),'單場','positive')+detail('最大虧損',s.worst===null?'—':money(s.worst),'單場','negative')+detail('最長連勝',s.longestW+' 場','打平中斷連勝')+detail('最長連敗',s.longestL+' 場','打平中斷連敗')+detail('總將數',s.known?num(s.rounds)+' 將':'—','僅計有填寫將數')+'</div><section class="panel full-panel"><div class="panel-head"><h2>歷年戰績</h2></div>'+(years.length?'<div class="table-wrap"><table class="data-table"><thead><tr><th>年度</th><th>場次</th><th>勝率</th><th>總損益</th></tr></thead><tbody>'+years.map(y=>{let v=stats(yearRecords(y));return '<tr><td>'+y+'</td><td>'+v.count+'</td><td>'+v.rate.toFixed(1)+'%</td><td class="'+cls(v.sum)+'"><b>'+money(v.sum)+'</b></td></tr>'}).join('')+'</tbody></table></div>':'<div class="empty-state"><strong>尚無歷年戰績</strong><p>記錄第一場牌局後即可累計。</p></div>')+'</section><section class="panel full-panel"><div class="panel-head"><h2>年度結算報告</h2><div class="settings-actions nonprint"><button class="btn secondary" data-action="save-annual">'+icon('download')+'儲存圖片</button></div></div><div class="report-row nonprint">'+periodControl('career-year',careerYear)+'</div>'+annual(ys,careerYear)+'</section>'}
 const rules="rules_version = '2';\nservice cloud.firestore {\n  match /databases/{database}/documents {\n    match /users/{userId}/mahjong_records/{recordId} {\n      allow read, write: if request.auth != null\n        && request.auth.uid == userId;\n    }\n  }\n}";
-function settings(){const c=Cloud.config,s=Cloud.session;return pageHead('系統設定','管理資料、常用底台與 Firebase 專案。',false)+'<section class="panel setting-panel"><h2>常用牌局設定</h2><p>新增牌局時可直接套用常用底台；亦可輸入其他數值。</p><form id="prefs-form"><div class="form-row"><label>預設底（元）<input name="base" type="number" min="0" max="999999" step="1" value="'+esc(prefs.base)+'"></label><label>預設台（元）<input name="tai" type="number" min="0" max="999999" step="1" value="'+esc(prefs.tai)+'"></label><label>常用地點<input name="place" maxlength="100" value="'+esc(prefs.place||'')+'" placeholder="選填"></label></div><label>常用牌友（逗號分隔）<input name="friends" maxlength="240" value="'+esc(prefs.friends||'')+'" placeholder="小美、阿明"></label><button class="btn primary" type="submit">儲存設定</button></form></section><section class="panel setting-panel"><h2>個人帳號與雲端同步</h2><p>目前登入的帳號為 <b>'+esc(s?.email||'')+'</b>，牌局資料使用獨立 Firebase 專案儲存。</p><div class="settings-status '+(cloudError?'err':'')+'">'+esc(cloudError||(cloudReady?'Firebase 已連線（'+c.projectId+'）':'Firebase 尚未同步'))+'</div><div class="settings-actions"><button class="btn primary" data-action="sync">'+icon('refresh')+'立即同步</button><button class="btn secondary" data-action="merge">匯入本機舊紀錄</button><button class="btn secondary" data-action="logout">登出</button></div></section><section class="panel setting-panel"><h2>資料備份與匯出</h2><p>目前帳本共有 '+records.length+' 筆資料。JSON 可完整備份並還原；CSV 可供 Excel 或試算表使用。</p><div class="settings-actions"><button class="btn secondary" data-action="export-json">'+icon('download')+' JSON 備份</button><button class="btn secondary" data-action="export-csv">'+icon('download')+' CSV 匯出</button><button class="btn secondary" data-action="import">匯入 JSON</button></div></section><section class="panel setting-panel"><h2>加入手機主畫面</h2><p>在 iPhone Safari 點選分享 → 加入主畫面；Android Chrome 可由選單選擇安裝應用程式（若瀏覽器支援）。</p></section>'}
+function settings(){const c=Cloud.config,s=Cloud.session;return pageHead('系統設定','管理資料、常用底台與 Firebase 專案。',false)+'<section class="panel setting-panel"><h2>常用牌局設定</h2><p>新增牌局時可直接套用常用底台；亦可輸入其他數值。</p><form id="prefs-form"><div class="form-row"><label>預設底（元）<input name="base" type="number" min="0" max="999999" step="1" value="'+esc(prefs.base)+'"></label><label>預設台（元）<input name="tai" type="number" min="0" max="999999" step="1" value="'+esc(prefs.tai)+'"></label><label>常用地點<input name="place" maxlength="100" value="'+esc(prefs.place||'')+'" placeholder="選填"></label></div><label>常用牌友（逗號分隔）<input name="friends" maxlength="240" value="'+esc(prefs.friends||'')+'" placeholder="小美、阿明"></label><button class="btn primary" type="submit">儲存設定</button></form></section><section class="panel setting-panel"><h2>個人帳號與雲端同步</h2><p>目前登入的帳號為 <b>'+esc(accountDisplay(s?.email))+'</b>，牌局資料使用獨立 Firebase 專案儲存。</p><div class="settings-status '+(cloudError?'err':'')+'">'+esc(cloudError||(cloudReady?'Firebase 已連線（'+c.projectId+'）':'Firebase 尚未同步'))+'</div><div class="settings-actions"><button class="btn primary" data-action="sync">'+icon('refresh')+'立即同步</button><button class="btn secondary" data-action="merge">匯入本機舊紀錄</button><button class="btn secondary" data-action="logout">登出</button></div></section><section class="panel setting-panel"><h2>資料備份與匯出</h2><p>目前帳本共有 '+records.length+' 筆資料。JSON 可完整備份並還原；CSV 可供 Excel 或試算表使用。</p><div class="settings-actions"><button class="btn secondary" data-action="export-json">'+icon('download')+' JSON 備份</button><button class="btn secondary" data-action="export-csv">'+icon('download')+' CSV 匯出</button><button class="btn secondary" data-action="import">匯入 JSON</button></div></section><section class="panel setting-panel"><h2>加入手機主畫面</h2><p>在 iPhone Safari 點選分享 → 加入主畫面；Android Chrome 可由選單選擇安裝應用程式（若瀏覽器支援）。</p></section>'}
 function render(){
  const signedIn=authReady&&!!Cloud.session;
  const shell=$('#app-shell'),gate=$('#auth-screen');
@@ -78,19 +78,53 @@ async function syncCloud(silent=false){
  catch(e){if(!authReady||Cloud.key()!==key)return;cloudReady=false;cloudError=e.message;if(!silent)toast(e.message,true)}
  finally{syncing=false;render()}
 }
+const USERNAME_DOMAIN='@mahjong-finance.invalid';
+function accountIdentifier(value,register=false,method='email'){
+ const raw=String(value||'').trim(),isEmail=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw);
+ if(register&&method==='email'){
+  if(!isEmail||raw.toLowerCase().endsWith(USERNAME_DOMAIN))throw Error('請輸入可收取郵件的真實電子郵件。');
+  return raw;
+ }
+ if(!register&&isEmail)return raw;
+ const name=raw.toLowerCase();
+ if(!/^[a-z0-9][a-z0-9_-]{2,31}$/.test(name))throw Error('帳號須為 3–32 個英文字母、數字、底線或連字號，且開頭為英文字母或數字。');
+ return name+USERNAME_DOMAIN;
+}
+function accountDisplay(email){
+ const e=String(email||'');return e.toLowerCase().endsWith(USERNAME_DOMAIN)?e.slice(0,-USERNAME_DOMAIN.length):e;
+}
+function setRegisterMethod(method){
+ registerMethod=method;const f=$('#auth-form'),register=authMode==='register';
+ $('#auth-register-method').value=method;
+ const email=register&&method==='email',username=register&&method==='username';
+ $('#auth-identifier-label').textContent=email?'電子郵件':username?'自訂帳號':'帳號／電子郵件';
+ f.elements.username.type=email?'email':'text';f.elements.username.autocomplete=email?'email':'username';
+ f.elements.username.placeholder=email?'your@email.com':username?'例如 elaine0514':'輸入帳號或電子郵件';
+ $('#auth-username-hint').textContent=email?'請使用可收取郵件的信箱，以便忘記密碼時找回帳號。':username?'3–32 個英文字母、數字、底線或連字號，不分大小寫；此方式無法用信箱找回密碼。':'自訂帳號和電子郵件均可登入。';
+}
 function setAuthMode(mode){
- authMode=mode;const register=mode==='register',f=$('#auth-form');
- $('#auth-login-tab').classList.toggle('active',!register);$('#auth-login-tab').setAttribute('aria-pressed',String(!register));
+ authMode=mode;const register=mode==='register',reset=mode==='reset',f=$('#auth-form');
+ $('#auth-login-tab').classList.toggle('active',mode==='login');$('#auth-login-tab').setAttribute('aria-pressed',String(mode==='login'));
  $('#auth-register-tab').classList.toggle('active',register);$('#auth-register-tab').setAttribute('aria-pressed',String(register));
+ f.classList.toggle('hidden',reset);$('#reset-form').classList.toggle('hidden',!reset);
+ $('#auth-method-label').classList.toggle('hidden',!register);$('#auth-forgot').classList.toggle('hidden',mode!=='login');
  $('#auth-confirm-label').classList.toggle('hidden',!register);f.elements.confirmation.required=register;f.elements.confirmation.disabled=!register;
  f.elements.password.autocomplete=register?'new-password':'current-password';
- $('#auth-title').textContent=register?'建立個人帳號':'歡迎回來';
- $('#auth-description').textContent=register?'建立專屬於你的牌桌帳本。':'登入你的個人牌桌帳本。';
+ $('#auth-title').textContent=reset?'忘記密碼？':register?'建立個人帳號':'歡迎回來';
+ $('#auth-description').textContent=reset?'輸入註冊使用的信箱，接收密碼重設連結。':register?'選擇你的註冊方式。':'登入你的個人牌桌帳本。';
+ setRegisterMethod(registerMethod);
  $('#auth-submit').textContent=register?'建立帳號':'登入帳本';
- $('#auth-switch').innerHTML=register?'已經有帳號？ <button type="button" id="auth-switch-button">返回登入</button>':'還沒有帳號？ <button type="button" id="auth-switch-button">立即註冊</button>';
- $('#auth-error').textContent='';f.elements.confirmation.value='';
+ $('#auth-switch').innerHTML=reset?'已記得密碼？ <button type="button" id="auth-switch-button">返回登入</button>':register?'已經有帳號？ <button type="button" id="auth-switch-button">返回登入</button>':'還沒有帳號？ <button type="button" id="auth-switch-button">立即註冊</button>';
+ $('#auth-error').textContent='';$('#reset-message').textContent='';$('#reset-message').classList.remove('success');f.elements.confirmation.value='';
+ if(reset){let entered=String(f.elements.username.value||'');$('#reset-form').elements.email.value=entered.includes('@')?entered:'';}
 }
-function setAuthBusy(b){authBusy=b;const f=$('#auth-form');Array.from(f.elements).forEach(el=>el.disabled=b||(el.name==='confirmation'&&authMode!=='register'));$('#auth-login-tab').disabled=b;$('#auth-register-tab').disabled=b;const sw=$('#auth-switch-button');if(sw)sw.disabled=b;$('#auth-submit').textContent=b?'連線中…':authMode==='register'?'建立帳號':'登入帳本'}
+function setAuthBusy(b){
+ authBusy=b;const f=$('#auth-form'),register=authMode==='register';
+ Array.from(f.elements).forEach(el=>el.disabled=b||(el.name==='confirmation'&&!register));Array.from($('#reset-form').elements).forEach(el=>el.disabled=b);
+ $('#auth-login-tab').disabled=b;$('#auth-register-tab').disabled=b;const sw=$('#auth-switch-button');if(sw)sw.disabled=b;
+ $('#auth-submit').textContent=b?'連線中…':register?'建立帳號':'登入帳本';
+ $('#reset-submit').textContent=b?'寄送中…':'寄送密碼重設郵件';
+}
 async function enterAccount(){
  const key=Cloud.key(),data=await Cloud.all();
  if(!Cloud.session||Cloud.key()!==key)throw Error('登入狀態已變更，請重新登入。');
@@ -114,13 +148,26 @@ async function initAuth(){
 $('#auth-login-tab').addEventListener('click',()=>{if(!authBusy)setAuthMode('login')});
 $('#auth-register-tab').addEventListener('click',()=>{if(!authBusy)setAuthMode('register')});
 $('#auth-switch').addEventListener('click',e=>{if(!authBusy&&e.target.id==='auth-switch-button')setAuthMode(authMode==='login'?'register':'login')});
+$('#auth-register-method').addEventListener('change',e=>{if(!authBusy){setRegisterMethod(e.target.value);$('#auth-error').textContent='';}});
+$('#auth-forgot-button').addEventListener('click',()=>{if(!authBusy)setAuthMode('reset')});
+$('#reset-form').addEventListener('submit',async e=>{
+ e.preventDefault();if(authBusy)return;const f=e.currentTarget,email=String(new FormData(f).get('email')||'').trim(),msg=$('#reset-message');
+ msg.classList.remove('success');msg.textContent='';
+ if(!Cloud.config){msg.textContent='尚未設定 Firebase。';return;}
+ if(email.toLowerCase().endsWith(USERNAME_DOMAIN)){msg.textContent='自訂帳號沒有真實信箱，因此無法寄送重設郵件。';return;}
+ setAuthBusy(true);
+ try{await Cloud.resetPassword(email);msg.classList.add('success');msg.textContent='若此信箱有註冊帳號，Firebase 將寄送密碼重設郵件。請查看收件匣及垃圾郵件。'}
+ catch(err){msg.textContent=err.message;}
+ finally{setAuthBusy(false)}
+});
 $('#auth-form').addEventListener('submit',async e=>{
  e.preventDefault();if(authBusy)return;const f=e.currentTarget,fd=new FormData(f),register=authMode==='register';
  if(!Cloud.config){$('#auth-error').textContent='尚未設定 Firebase，請確認 GitHub 中的 firebase-config.js。';return;}
+ let identifier;try{identifier=accountIdentifier(fd.get('username'),register,registerMethod)}catch(err){$('#auth-error').textContent=err.message;return;}
  if(register&&fd.get('password')!==fd.get('confirmation')){$('#auth-error').textContent='兩次輸入的密碼不一致。';return;}
  $('#auth-error').textContent='';setAuthBusy(true);
  let authenticated=false;
- try{await Cloud.login(String(fd.get('email')),String(fd.get('password')),register);authenticated=true;await enterAccount();toast(register?'帳號建立成功，歡迎加入！':'登入成功');if(readLocal('mjfc-records:local',[]).length)toast('如有登入前的本機紀錄，可至設定選擇匯入。')}
+ try{await Cloud.login(identifier,String(fd.get('password')),register);authenticated=true;await enterAccount();toast(register?'帳號建立成功，歡迎加入！':'登入成功');if(readLocal('mjfc-records:local',[]).length)toast('如有登入前的本機紀錄，可至設定選擇匯入。')}
  catch(e){Cloud.logout();authReady=false;records=[];render();if(authenticated&&register)setAuthMode('login');$('#auth-error').textContent=(authenticated?'已完成帳號驗證，但無法連線資料庫：':'')+e.message;}
  finally{setAuthBusy(false)}
 });

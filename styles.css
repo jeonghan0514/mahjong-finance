@@ -30,3 +30,12 @@
 .auth-footer{color:#95a297;text-align:center;font-size:.76rem;margin-top:24px}
 .auth-screen[hidden],.app[hidden],.auth-content.hidden,.app.hidden{display:none!important}
 @media(max-width:420px){.auth-screen{padding:25px 16px}.auth-card{padding:22px 20px}.auth-brand h1{font-size:1.65rem}}
+
+
+#auth-form select,#reset-form input{border:1px solid #dce4d9;background:#fafcf9;border-radius:11px;padding:13px 12px;color:var(--ink);width:100%;font-size:16px;min-width:0}
+#reset-form{display:grid;gap:15px}
+#reset-form label{display:grid;gap:6px;font-size:.9rem;font-weight:650}
+.auth-forgot{display:flex;justify-content:flex-end;margin-top:-7px}
+.auth-forgot button{border:0;background:transparent;color:var(--green);font-size:.86rem;font-weight:650;padding:5px 0}
+.auth-reset-note{font-size:.83rem;color:var(--muted)}
+.auth-error.success{color:var(--green);padding:10px 12px;background:var(--soft);border-radius:9px}
